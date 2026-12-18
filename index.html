@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<!-- Ongole Urban GeoAI - DEPLOYED monitoring dashboard (SOW 14 #12). NDA-gated. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ongole Urban GeoAI - Monitoring Dashboard (candidate review)</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #1c2733;
+      background: #eef2f6;
+      display: flex;
+      flex-direction: column;
+    }
+    #nda-gate {
+      position: fixed; inset: 0; z-index: 1000;
+      background: #0d3b66; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    #nda-gate h1 { color: #fff; font-size: 2rem; margin-bottom: 16px; }
+    #nda-gate p { color: #cfe0f0; max-width: 600px; line-height: 1.5; margin-bottom: 24px; }
+    #nda-gate .btn {
+      display: inline-block; padding: 12px 32px; background: #ffd166; color: #0d3b66;
+      text-decoration: none; font-weight: 700; border-radius: 6px;
+    }
+    #nda-gate .btn:hover { background: #ffca28; }
+    #app { display: none; }
+    #app-header {
+      background: #0d3b66; color: #fff; padding: 10px 18px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    #app-header h1 { font-size: 1.1rem; margin: 0; }
+    .subtitle { font-size: 0.8rem; margin: 2px 0 0; color: #cfe0f0; max-width: 60ch; }
+    .subtitle strong { color: #ffd166; }
+    .tagline-block { text-align: right; display: flex; flex-direction: column; gap: 3px; }
+    .tagline {
+      background: #ffd166; color: #0d3b66; font-weight: 700;
+      padding: 3px 10px; border-radius: 12px; font-size: 0.78rem; white-space: nowrap;
+    }
+    .sovereignty { font-size: 0.68rem; color: #9fc0e0; }
+    #app { flex: 1; display: flex; min-height: 0; }
+    #sidebar {
+      width: 360px; min-width: 300px; overflow-y: auto;
+      background: #f7f9fb; border-right: 1px solid #d4dde6; padding: 10px;
+    }
+    .panel {
+      background: #fff; border: 1px solid #e0e6ec; border-radius: 6px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .panel h2 { font-size: 0.9rem; margin: 0 0 8px; color: #0d3b66; }
+    .panel-note { font-size: 0.7rem; color: #5a6b7b; margin: 6px 0 0; }
+    .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric {
+      background: #f0f5fa; border: 1px solid #dce6ef; border-radius: 5px;
+      padding: 8px; text-align: center;
+    }
+    .metric-value { display: block; font-size: 1.35rem; font-weight: 700; color: #0d3b66; }
+    .metric-label { display: block; font-size: 0.7rem; color: #44566a; margin-top: 2px; }
+    .cat-list { list-style: none; margin: 0; padding: 0; }
+    .cat-list li {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 0; font-size: 0.8rem; border-bottom: 1px dashed #eceff2;
+    }
+    .cat-list li:last-child { border-bottom: none; }
+    .swatch { width: 12px; height: 12px; border-radius: 2px; flex: 0 0 auto; border: 1px solid #0003; }
+    .cat-name { flex: 1; }
+    .cat-count { font-weight: 700; color: #0d3b66; }
+    .brk-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .brk-table th, .brk-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #eceff2; }
+    .brk-table th.num, .brk-table td.num { text-align: right; }
+    .brk-table thead th { color: #44566a; font-weight: 600; }
+    #map-wrap { flex: 1; position: relative; min-width: 0; }
+    #map { position: absolute; inset: 0; }
+    .legend {
+      position: absolute; bottom: 14px; right: 14px; z-index: 5;
+      background: rgba(255,255,255,0.94); border: 1px solid #cdd7e0; border-radius: 6px;
+      padding: 8px 10px; font-size: 0.72rem; max-width: 220px; box-shadow: 0 1px 4px #0003;
+    }
+    .legend h3 { margin: 0 0 6px; font-size: 0.75rem; color: #0d3b66; }
+    .legend .legend-row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+    .loading {
+      position: absolute; top: 12px; left: 12px; z-index: 6;
+      background: rgba(13,59,102,0.9); color: #fff; padding: 6px 12px;
+      border-radius: 14px; font-size: 0.78rem;
+    }
+    #app-footer {
+      background: #13293d; color: #cfe0f0; font-size: 0.72rem;
+      padding: 6px 18px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    }
+    .footer-honest { color: #ffd166; }
+    .popup-table { font-size: 0.75rem; border-collapse: collapse; }
+    .popup-table td { padding: 1px 5px; border-bottom: 1px solid #eee; }
+    .popup-table td:first-child { color: #5a6b7b; }
+    .popup-candidate { color: #b5651d; font-weight: 700; font-size: 0.72rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <!-- NDA acceptance gate -->
+  <div id="nda-gate">
+    <h1>Ongole Urban GeoAI</h1>
+    <p>
+      <strong>Confidential - For Ongole Municipal Corporation</strong><br>
+      This monitoring dashboard shows potential register discrepancies that require field verification.
+      All figures are AI-proposed and <strong>accuracy is not yet certified</strong>.
+    </p>
+    <p class="tagline" style="background: #ffd166; color: #0d3b66; font-weight: 700; padding: 8px 16px; border-radius: 12px; display: inline-block; margin-bottom: 16px;">
+      AI proposes, ULB verifies
+    </p>
+    <a href="#" class="btn" id="nda-accept-btn">I accept the NDA and access restrictions</a>
+  </div>
+
+  <main id="app">
+    <header id="app-header">
+      <div class="title-block">
+        <h1>Ongole Urban GeoAI &mdash; Monitoring Dashboard</h1>
+        <p class="subtitle">
+          Potential register discrepancies &mdash; <strong>CANDIDATES for field verification</strong>. Figures are AI-proposed and <strong>accuracy is not yet certified</strong>.
+        </p>
+      </div>
+      <div class="tagline-block">
+        <span class="tagline">AI proposes, ULB verifies</span>
+        <span class="sovereignty">Self-hosted &middot; in-tenant &middot; no external egress</span>
+      </div>
+    </header>
+
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="legend" class="legend"></div>
+      <div id="loading" class="loading">Loading candidate layers from self-hosted GeoServer&hellip;</div>
+    </div>
+
+    <aside id="sidebar">
+      <section class="panel" id="panel-summary">
+        <h2>Candidate summary</h2>
+        <div class="metric-grid" id="metric-grid">
+          <div class="metric" data-key="new_construction">
+            <span class="metric-value" id="m-new">&hellip;</span>
+            <span class="metric-label">New constructions</span>
+          </div>
+          <div class="metric" data-key="modifications">
+            <span class="metric-value" id="m-mod">&hellip;</span>
+            <span class="metric-label">Building modifications</span>
+          </div>
+          <div class="metric" data-key="demolitions">
+            <span class="metric-value" id="m-demo">&hellip;</span>
+            <span class="metric-label">Demolitions (candidates)</span>
+          </div>
+          <div class="metric" data-key="landuse">
+            <span class="metric-value" id="m-landuse">&hellip;</span>
+            <span class="metric-label">Land-use change candidates</span>
+          </div>
+          <div class="metric" data-key="parcel">
+            <span class="metric-value" id="m-parcel">&hellip;</span>
+            <span class="metric-label">Parcel / property discrepancies</span>
+          </div>
+        </div>
+        <p class="panel-note">All counts are candidates pending ULB field verification.</p>
+      </section>
+
+      <section class="panel" id="panel-categories">
+        <h2>Discrepancy categories</h2>
+        <p class="panel-note">Data-driven: every category present in the layer is listed (new §8 categories appear automatically).</p>
+        <ul class="cat-list" id="discrep-cats"></ul>
+      </section>
+
+      <section class="panel" id="panel-change">
+        <h2>Land-use &amp; change categories</h2>
+        <ul class="cat-list" id="change-cats"></ul>
+        <ul class="cat-list" id="landuse-cats"></ul>
+      </section>
+
+      <section class="panel" id="panel-ward">
+        <h2>Ward-wise breakdown</h2>
+        <p class="panel-note">Discrepancy candidates grouped by ward (joined to parcels on pcl_id). Counts only.</p>
+        <table class="brk-table" id="ward-table">
+          <thead><tr><th>Ward</th><th>Ward secretariat</th><th class="num">Candidates</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="panel" id="panel-ulb">
+        <h2>ULB-wise rollup</h2>
+        <table class="brk-table" id="ulb-table">
+          <thead><tr><th>ULB</th><th class="num">Candidates</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="panel" id="panel-status">
+        <h2>Parcel-link status (parcels)</h2>
+        <ul class="cat-list" id="status-cats"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <footer id="app-footer">
+    <span>Self-hosted deployed dashboard (SOW &sect;14 #12) &mdash; distinct from the QGIS review project.</span>
+    <span class="footer-honest">Candidates for field verification &middot; accuracy not yet certified &middot; AI proposes, ULB verifies.</span>
+  </footer>
+
+  <script>
+    "use strict";
+    var GS_BASE = "/geoserver/ongole";
+    var OGC = GS_BASE + "/ogc/features/v1";
+    var WMS = GS_BASE + "/wms";
+    var AOI_CENTER = [80.0310, 15.5018];
+    var AOI_ZOOM = 15.8;
+    var MOD_TYPES = ["FOOTPRINT_EXPANSION", "VERTICAL_EXPANSION", "ROOF_MODIFICATION"];
+    var NEW_TYPES = ["NEW_CONSTRUCTION"];
+    var DEMO_TYPES = ["POSSIBLE_DEMOLITION"];
+    var PARCEL_TYPES = ["MULTIPLE_PER_PARCEL", "BUILDING_PRESENT_BOTH"];
+    var PALETTE = ["#e63946", "#f4a261", "#2a9d8f", "#457b9d", "#8338ec", "#ff6b6b", "#06d6a0", "#118ab2", "#ef476f", "#ffd166", "#7209b7", "#3a86ff"];
+    var colorMap = {}; var colorIdx = 0;
+    function colorFor(key) { if (!colorMap[key]) { colorMap[key] = PALETTE[colorIdx % PALETTE.length]; colorIdx++; } return colorMap[key]; }
+    function fetchJSON(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + " -> HTTP " + r.status); return r.json(); }); }
+    function itemsUrl(layer, limit) { return OGC + "/collections/" + layer + "/items?limit=" + (limit || 10000) + "&f=application/json"; }
+    function countBy(features, prop) { var out = {}; features.forEach(function (f) { var v = (f.properties && f.properties[prop] != null) ? f.properties[prop] : "(none)"; out[v] = (out[v] || 0) + 1; }); return out; }
+    function sortedEntries(obj) { return Object.keys(obj).map(function (k) { return [k, obj[k]]; }).sort(function (a, b) { return b[1] - a[1]; }); }
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+    function prettify(s) { return String(s).replace(/_/g, " ").toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }); }
+    function sumTypes(counts, types) { return types.reduce(function (s, t) { return s + (counts[t] || 0); }, 0); }
+
+    function buildMap() {
+      return new maplibregl.Map({
+        container: "map",
+        style: { version: 8, sources: { sat2026: { type: "raster", tiles: [WMS + "?service=WMS&version=1.1.1&request=GetMap&layers=ongole:sat2026&styles=&format=image/png&transparent=true&srs=EPSG:3857&width=256&height=256&bbox={bbox-epsg-3857}"], tileSize: 256, attribution: "Ongole POC 2026 satellite (self-hosted GeoServer WMS)" } }, layers: [{ id: "bg", type: "background", paint: { "background-color": "#0b1620" } }, { id: "sat2026", type: "raster", source: "sat2026" }] },
+        center: AOI_CENTER, zoom: AOI_ZOOM, attributionControl: true
+      });
+    }
+    function addVectorLayer(map, id, geojson, prop) {
+      geojson.features.forEach(function (f) { var key = (f.properties && f.properties[prop] != null) ? f.properties[prop] : "(none)"; f.properties.__color = colorFor(key); });
+      map.addSource(id, { type: "geojson", data: geojson });
+      map.addLayer({ id: id + "-fill", type: "fill", source: id, filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": ["get", "__color"], "fill-opacity": 0.45, "fill-outline-color": "#1c2733" } });
+      map.addLayer({ id: id + "-pt", type: "circle", source: id, filter: ["!=", ["geometry-type"], "Polygon"], paint: { "circle-radius": 5, "circle-color": ["get", "__color"], "circle-stroke-color": "#1c2733", "circle-stroke-width": 1 } });
+      function popup(e) { var p = e.features[0].properties; var rows = Object.keys(p).filter(function (k) { return k !== "__color"; }).map(function (k) { return "<tr><td>" + esc(k) + "</td><td>" + esc(p[k]) + "</td></tr>"; }).join(""); new maplibregl.Popup({ maxWidth: "280px" }).setLngLat(e.lngLat).setHTML("<table class='popup-table'>" + rows + "</table><div class='popup-candidate'>CANDIDATE for field verification &middot; AI proposes, ULB verifies</div>").addTo(map); }
+      [id + "-fill", id + "-pt"].forEach(function (lyr) { map.on("click", lyr, popup); map.on("mouseenter", lyr, function () { map.getCanvas().style.cursor = "pointer"; }); map.on("mouseleave", lyr, function () { map.getCanvas().style.cursor = ""; }); });
+    }
+    function renderCatList(elId, counts, withSwatch) { var ul = document.getElementById(elId); ul.innerHTML = ""; sortedEntries(counts).forEach(function (e) { var li = document.createElement("li"); var inner = ""; if (withSwatch) { inner += "<span class='swatch' style='background:" + colorFor(e[0]) + "'></span>"; } inner += "<span class='cat-name'>" + esc(prettify(e[0])) + "</span><span class='cat-count'>" + e[1] + "</span>"; li.innerHTML = inner; ul.appendChild(li); }); }
+    function renderLegend(discrepCounts) { var el = document.getElementById("legend"); var rows = sortedEntries(discrepCounts).map(function (e) { return "<div class='legend-row'><span class='swatch' style='background:" + colorFor(e[0]) + "'></span>" + esc(prettify(e[0])) + "</div>"; }).join(""); el.innerHTML = "<h3>Discrepancy candidates</h3>" + rows + "<div class='legend-row' style='margin-top:6px;color:#b5651d;'>All = candidates for ULB field verification</div>"; }
+    function renderBreakdown(tableId, rows, labelCols) { var tbody = document.querySelector("#" + tableId + " tbody"); tbody.innerHTML = ""; rows.forEach(function (r) { var tr = document.createElement("tr"); var cells = labelCols.map(function (c) { return "<td>" + esc(r[c] == null ? "" : r[c]) + "</td>"; }).join(""); tr.innerHTML = cells + "<td class='num'>" + r.count + "</td>"; tbody.appendChild(tr); }); }
+
+    function main() {
+      var map = buildMap();
+      var jobs = { discrepancy: fetchJSON(itemsUrl("discrepancy_layer")), change: fetchJSON(itemsUrl("change_detection_layer")), landuse: fetchJSON(itemsUrl("landuse_change_candidates")), parcels: fetchJSON(itemsUrl("parcel_linked_features")) };
+      Promise.all([jobs.discrepancy, jobs.change, jobs.landuse, jobs.parcels]).then(function (res) {
+        var discrepancy = res[0], change = res[1], landuse = res[2], parcels = res[3];
+        var discrepCounts = countBy(discrepancy.features, "discrep_ty");
+        var changeCounts = countBy(change.features, "change_typ");
+        var landuseCounts = countBy(landuse.features, "chg_flag");
+        var statusCounts = countBy(parcels.features, "status");
+        document.getElementById("m-new").textContent = sumTypes(discrepCounts, NEW_TYPES);
+        document.getElementById("m-mod").textContent = sumTypes(discrepCounts, MOD_TYPES);
+        document.getElementById("m-demo").textContent = sumTypes(discrepCounts, DEMO_TYPES);
+        document.getElementById("m-landuse").textContent = change.features.length + landuse.features.length;
+        document.getElementById("m-parcel").textContent = sumTypes(discrepCounts, PARCEL_TYPES);
+        renderCatList("discrep-cats", discrepCounts, true);
+        renderCatList("change-cats", changeCounts, false);
+        renderCatList("landuse-cats", landuseCounts, false);
+        renderCatList("status-cats", statusCounts, false);
+        var pclMap = {}; parcels.features.forEach(function (f) { var p = f.properties; if (p.pcl_id != null) { pclMap[String(p.pcl_id)] = { ward_no: p.ward_no, ws_name: p.ws_name, ulb_name: p.ulb_name }; } });
+        var wardAgg = {}, ulbAgg = {}; discrepancy.features.forEach(function (f) { var pid = f.properties.pcl_id != null ? String(f.properties.pcl_id) : null; var m = pid && pclMap[pid]; if (!m) return; var wkey = (m.ward_no == null ? "?" : m.ward_no); if (!wardAgg[wkey]) wardAgg[wkey] = { ward_no: m.ward_no, ws_name: m.ws_name, count: 0 }; wardAgg[wkey].count++; var ukey = m.ulb_name || "(unknown ULB)"; if (!ulbAgg[ukey]) ulbAgg[ukey] = { ulb_name: ukey, count: 0 }; ulbAgg[ukey].count++; });
+        var wardRows = Object.keys(wardAgg).map(function (k) { return wardAgg[k]; }).sort(function (a, b) { return b.count - a.count; });
+        var ulbRows = Object.keys(ulbAgg).map(function (k) { return ulbAgg[k]; }).sort(function (a, b) { return b.count - a.count; });
+        renderBreakdown("ward-table", wardRows, ["ward_no", "ws_name"]);
+        renderBreakdown("ulb-table", ulbRows, ["ulb_name"]);
+        function draw() { addVectorLayer(map, "discrepancy", discrepancy, "discrep_ty"); addVectorLayer(map, "change", change, "change_typ"); renderLegend(discrepCounts); var ld = document.getElementById("loading"); if (ld) ld.style.display = "none"; }
+        if (map.isStyleLoaded()) draw(); else map.on("load", draw);
+      }).catch(function (err) { var ld = document.getElementById("loading"); if (ld) { ld.textContent = "Could not load candidate layers: " + err.message; } console.error(err); });
+    }
+
+    // NDA gate handling
+    var urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('nda') === 'accepted' || localStorage.getItem('nda_accepted') === 'true') {
+      document.getElementById('nda-gate').style.display = 'none';
+      document.getElementById('app').style.display = 'flex';
+      main();
+    } else {
+      document.getElementById('nda-accept-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        localStorage.setItem('nda_accepted', 'true');
+        document.getElementById('nda-gate').style.display = 'none';
+        document.getElementById('app').style.display = 'flex';
+        main();
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", function() {
+      // Pre-load MapLibre GL JS from CDN (no local vendor in this standalone)
+      var script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';
+      script.onload = function() { if (maplibregl) { main(); } };
+      document.head.appendChild(script);
+      // Add styles dynamically
+      var style = document.createElement('style');
+      style.textContent = '.maplibregl-map { position: absolute; inset: 0; }';
+      document.head.appendChild(style);
+    });
+  </script>
+</body>
+</html>
